@@ -1,0 +1,2 @@
+# The pip lock is a source file of this package so that MODULE.bazel can name it as //third_party:py.lock.
+exports_files(["py.lock"])

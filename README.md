@@ -14,3 +14,14 @@ Each image is built from scratch. It contains a static Go binary (`/usr/local/bi
 docker run --rm -p 8080:8080 ghcr.io/planeodev/bazel-nix-go-service-example/bazel@sha256:<digest>
 curl http://localhost:8080/healthz   # ok
 ```
+
+## Ecosystem-lock shapes
+
+Two more Bazel shapes name a language lock file that no file-name rule finds. They are end-to-end fixtures for the
+`ecosystem-locks.json` hand-off of the `bazel-module-deps` analyzer
+(https://github.com/ohanalabs-ai/vionix-codegraph-analyzer/issues/148). Neither is wired into CI yet.
+
+| Directory | Builder | Lock |
+|---|---|---|
+| [`bazel-pip-custom-lock/`](bazel-pip-custom-lock/) | Bazel: rules_python `py_binary` | `third_party/py.lock` (`pip.parse(requirements_lock = …)`) |
+| [`bazel-rust-crate-lock/`](bazel-rust-crate-lock/) | Bazel: rules_rust `rust_binary` | `third_party/Cargo.bazel.lock` (`crate.from_cargo(cargo_lockfile = …)`) |

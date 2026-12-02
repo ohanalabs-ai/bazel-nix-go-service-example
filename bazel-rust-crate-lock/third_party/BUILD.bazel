@@ -1,0 +1,7 @@
+# The crate manifest and its lock are source files of this package, so that MODULE.bazel can name
+# them (//third_party:Cargo.toml, //third_party:Cargo.bazel.lock).
+exports_files([
+    "Cargo.toml",
+    "Cargo.bazel.lock",
+    "lib.rs",
+])
