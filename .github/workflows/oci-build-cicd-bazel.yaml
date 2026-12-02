@@ -1,0 +1,71 @@
+# Ohanalabs GitHub-Platform CI (devsecops-docker, oci-build-cicd.yaml with builder: bazel).
+# Builds bazel/ (the Bazel module root) target //:image, an oci_image_index of linux/amd64 + linux/arm64
+# produced by rules_oci, and publishes:
+#   PR      → ghcr.io/planeodev/bazel-nix-go-service-example/bazel/pr/<N>:<sha>, :<sha7>, :head-<head-sha>
+#   main    → ghcr.io/planeodev/bazel-nix-go-service-example/bazel:main-<sha7> and :<sha>
+#   tag v*  → ghcr.io/planeodev/bazel-nix-go-service-example/bazel:<tag> (+ :latest on semver)
+# every one digest-pinned in the reusable's outputs (image_ref = <base>@sha256:…).
+# One file per build directory (bazel/ now; nix/ and bazel-nix/ get their own callers in later phases of
+# https://github.com/ohanalabs-ai/github-platform/issues/82), like planeodev/docker-voting-app-example's
+# one file per service: every call of the reusable produces jobs with the same names.
+#
+# The reusable is pinned to the head of https://github.com/ohanalabs-ai/github-platform/pull/83 while that PR
+# is open; switch to @main once it merges.
+name: 📦 bazel
+run-name: 📦 bazel image (bazel/ //:image) for ${{ github.event_name == 'pull_request' && format('PR {0}', github.event.pull_request.number) || github.ref_name }} @ ${{ github.sha }}
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - "bazel/**"
+      - ".github/workflows/oci-build-cicd-bazel.yaml"
+  push:
+    branches:
+      - main
+    paths:
+      - "bazel/**"
+      - ".github/workflows/oci-build-cicd-bazel.yaml"
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+# products/devsecops-docker/README.md "Caller concurrency": a merged PR's `closed` run (pr-delete)
+# must never cancel the main push build.
+concurrency:
+  group: oci-bazel-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' }}
+
+jobs:
+  image:
+    name: 📦 bazel
+    uses: ohanalabs-ai/github-platform/.github/workflows/oci-build-cicd.yaml@e38d25aec358be405cdf6c1fb7177a6be5a92e01 # feat/oci-build-cicd-bazel (PR 83)
+    permissions:
+      contents: write           # releases on tags
+      packages: write           # push to ghcr.io; pr-delete removes the PR preview package
+      id-token: write           # OIDC for attestations + build identity
+      attestations: write       # build provenance (public repo → GitHub attestations)
+      artifact-metadata: write  # SBOM / image info — omit it and the run fails with zero jobs
+      pull-requests: write      # preview-image comment on the PR
+    with:
+      builder: bazel
+      context: bazel                 # the Bazel module root (MODULE.bazel, MODULE.bazel.lock, .bazelversion)
+      bazel-image-target: //:image   # oci_image_index of linux/amd64 + linux/arm64
+      image-name-suffix: bazel
+      registry: ghcr.io
+      platforms: linux/amd64,linux/arm64
+
+  # PR image scan, wired as planeodev/docker-voting-app-example wires it: report-only.
+  scan:
+    name: 🛡️ bazel scan
+    needs: image
+    if: github.event_name == 'pull_request'
+    uses: ohanalabs-ai/github-platform/.github/workflows/docker-image-security.yaml@main
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+      pull-requests: write
+    with:
+      image: ${{ needs.image.outputs.image_ref }}
+      severity-threshold: NONE

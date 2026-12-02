@@ -1,0 +1,30 @@
+module(
+    name = "my_service",
+    version = "0.1.0",
+)
+
+# 1. Core Bazel rules (the versions pinned in ohanalabs-ai/github-platform#82; they still resolve
+#    from the Bazel Central Registry and build on Bazel 7, see .bazelversion).
+bazel_dep(name = "rules_go", version = "0.50.1")
+bazel_dep(name = "rules_pkg", version = "1.0.1")
+bazel_dep(name = "rules_oci", version = "2.0.1")
+
+# Not in the issue: BUILD.bazel names `@platforms//os:linux` and `@platforms//cpu:*` to build the
+# linux/amd64 and linux/arm64 images, and a label can only name a repository the root module depends on.
+bazel_dep(name = "platforms", version = "0.0.10")
+
+# 2. The Go toolchain. The issue's bazel/ phase has no Nix, so rules_go downloads the Go SDK from
+#    go.dev (checksum-verified by rules_go). Go 1.23 to match the issue's `go_1_23` / go.mod.
+go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
+go_sdk.download(version = "1.23.12")
+
+# 3. CA certificates for the scratch image. The issue takes them from Nix (`pkgs.cacert`); without Nix
+#    they come from curl's dated extract of the Mozilla CA store (an immutable URL, pinned by SHA-256).
+http_file = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+http_file(
+    name = "cacert",
+    downloaded_file_path = "ca-certificates.crt",
+    sha256 = "427c064216761a1e72a8b30f0d954d08cb6e4435a82091fb865afd20c8497285",
+    urls = ["https://curl.se/ca/cacert-2026-11-05.pem"],
+)
