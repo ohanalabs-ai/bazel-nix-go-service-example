@@ -1,0 +1,10 @@
+# Bazel settings for bazel-cc-binary-only/ (Bazel version: .bazelversion, read by bazelisk).
+build --incompatible_strict_action_env
+# hermetic_cc_toolchain (zig cc) is the C/C++ toolchain: the host's gcc/clang is never used, and one host
+# cross-compiles both Linux architectures. Its zig cache lives under $HOME, which the sandbox must see.
+# https://github.com/uber/hermetic_cc_toolchain#configuration-file
+common --enable_platform_specific_config
+build:linux --sandbox_add_mount_pair=/home
+build:macos --sandbox_add_mount_pair=/Users
+# MODULE.bazel.lock is committed and must be current: a stale lock fails the build (the platform's mode too).
+common --lockfile_mode=error

@@ -1,0 +1,69 @@
+# Ohanalabs GitHub-Platform CI (devsecops-docker, oci-build-cicd.yaml with builder: bazel-nix).
+# Builds bazel-nix/ (Bazel module root + the flake.lock rules_nixpkgs reads) target //:image — a host-platform rules_oci
+# oci_image whose Go toolchain and CA bundle come from Nix — NATIVELY on one runner per platform (ubuntu-24.04,
+# ubuntu-24.04-arm; Nix toolchains build for the host only), and publishes the index:
+#   PR      → ghcr.io/planeodev/bazel-nix-go-service-example/bazel-nix/pr/<N>:<sha>, :<sha7>, :head-<head-sha>
+#   main    → ghcr.io/planeodev/bazel-nix-go-service-example/bazel-nix:main-<sha7> and :<sha>
+#   tag v*  → ghcr.io/planeodev/bazel-nix-go-service-example/bazel-nix:<tag> (+ :latest on semver)
+# The original example of https://github.com/ohanalabs-ai/github-platform/issues/82; sibling of the bazel and nix callers.
+#
+# The reusable is pinned by full SHA to the head of the github-platform builder-bazel-nix PR while it is open (the
+# owner has not chosen between @main and a full SHA for these callers yet).
+name: 🧩 bazel-nix
+run-name: 🧩 bazel-nix image (bazel-nix/ //:image) for ${{ github.event_name == 'pull_request' && format('PR {0}', github.event.pull_request.number) || github.ref_name }} @ ${{ github.sha }}
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths:
+      - "bazel-nix/**"
+      - ".github/workflows/oci-build-cicd-bazel-nix.yaml"
+  push:
+    branches:
+      - main
+    paths:
+      - "bazel-nix/**"
+      - ".github/workflows/oci-build-cicd-bazel-nix.yaml"
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+# products/devsecops-docker/README.md "Caller concurrency": a merged PR's `closed` run (pr-delete)
+# must never cancel the main push build.
+concurrency:
+  group: oci-bazel-nix-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action != 'closed' }}
+
+jobs:
+  image:
+    name: 🧩 bazel-nix
+    uses: ohanalabs-ai/github-platform/.github/workflows/oci-build-cicd.yaml@main
+    permissions:
+      contents: write           # releases on tags
+      packages: write           # push to ghcr.io; pr-delete removes the PR preview package
+      id-token: write           # OIDC for attestations + build identity
+      attestations: write       # build provenance (public repo → GitHub attestations)
+      artifact-metadata: write  # SBOM / image info — omit it and the run fails with zero jobs
+      pull-requests: write      # preview-image comment on the PR
+    with:
+      builder: bazel-nix
+      context: bazel-nix             # MODULE.bazel + MODULE.bazel.lock + .bazelversion + flake.lock
+      bazel-image-target: //:image   # one host-platform oci_image, built on each platform's own runner
+      image-name-suffix: bazel-nix
+      registry: ghcr.io
+      platforms: linux/amd64,linux/arm64
+
+  # PR image scan, wired as planeodev/docker-voting-app-example wires it: report-only.
+  scan:
+    name: 🛡️ bazel-nix scan
+    needs: image
+    if: github.event_name == 'pull_request'
+    uses: ohanalabs-ai/github-platform/.github/workflows/docker-image-security.yaml@main
+    permissions:
+      contents: read
+      packages: read
+      attestations: read
+      pull-requests: write
+    with:
+      image: ${{ needs.image.outputs.image_ref }}
+      severity-threshold: NONE

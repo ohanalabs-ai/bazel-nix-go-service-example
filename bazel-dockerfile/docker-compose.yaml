@@ -1,0 +1,10 @@
+# The compose file docker-multiarch-cicd.yaml bakes (docker buildx bake reads build: from it).
+# The platform must stage dist/ with Bazel first: see README.md.
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: bazel-dockerfile:local
+    ports:
+      - "8080:8080"

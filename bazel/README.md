@@ -8,7 +8,7 @@ This is the issue 82 example (https://github.com/ohanalabs-ai/github-platform/is
 | File | What it does |
 |---|---|
 | `.bazelversion` | Bazel 7.7.3, the latest 7.x (the issue's `bazel_7`); bazelisk reads it |
-| `MODULE.bazel` | rules_go 0.50.1, rules_pkg 1.0.1, rules_oci 2.0.1 (the issue's pins), platforms; Go SDK 1.23.12; CA bundle |
+| `MODULE.bazel` | rules_go 0.65.0 (the issue pins 0.50.1, whose binaries SBOM tools cannot read), rules_pkg 1.0.1, rules_oci 2.0.1 (the issue's pins), platforms; Go SDK 1.27.4; CA bundle |
 | `MODULE.bazel.lock` | the resolved module graph. CI builds with `--lockfile_mode=error` |
 | `BUILD.bazel` | `:server` (go_binary) → layers → `:image_linux` (oci_image) → `//:image` (oci_image_index, linux/amd64 + linux/arm64) |
 | `multi_arch.bzl` | the 1:N platform transition that builds `:image_linux` once per platform (rules_oci 2.0.1's own example) |

@@ -1,0 +1,20 @@
+module(
+    name = "bazel_rules_js_pnpm",
+    version = "0.1.0",
+)
+
+# rules_js reads pnpm-lock.yaml (npm_translate_lock) and fetches every package it pins; Bazel never runs
+# `pnpm install`. rules_nodejs provides the hermetic Node.js toolchain.
+bazel_dep(name = "aspect_rules_js", version = "3.6.1")
+bazel_dep(name = "rules_nodejs", version = "6.7.7")
+
+node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
+node.toolchain(node_version = "24.22.1")
+
+npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm")
+npm.npm_translate_lock(
+    name = "npm",
+    pnpm_lock = "//:pnpm-lock.yaml",
+    verify_node_modules_ignored = "//:.bazelignore",
+)
+use_repo(npm, "npm")

@@ -1,0 +1,3 @@
+# Only the staged Bazel outputs go into the build context.
+*
+!dist/

@@ -1,0 +1,5 @@
+# Bazel settings for bazel-multi-image/ (Bazel version: .bazelversion, read by bazelisk).
+# Bazel 9: Bzlmod is always on and WORKSPACE is gone, so no --enable_bzlmod here.
+build --incompatible_strict_action_env
+# MODULE.bazel.lock is committed and must be current: a stale lock fails the build (the platform runs the same mode).
+common --lockfile_mode=error
