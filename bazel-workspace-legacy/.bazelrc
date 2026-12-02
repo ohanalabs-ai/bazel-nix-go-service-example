@@ -1,0 +1,6 @@
+# Bazel settings for bazel-workspace-legacy/: the WORKSPACE-era shape (Bazel version: .bazelversion).
+# Bazel 7 reads WORKSPACE and Bzlmod together; turn Bzlmod off so this is a pure WORKSPACE build, the
+# way a pre-Bzlmod repo builds. Bazel 8 needs --enable_workspace for this; Bazel 9 cannot build it at all.
+common --noenable_bzlmod
+common --enable_workspace
+build --incompatible_strict_action_env

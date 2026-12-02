@@ -1,0 +1,7 @@
+load("//:image.bzl", "go_service_image")
+
+go_service_image(
+    name = "worker",
+    srcs = ["main.go"],
+    title = "bazel-nix-go-service-example/bazel-multi-image/worker",
+)

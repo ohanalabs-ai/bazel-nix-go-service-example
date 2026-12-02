@@ -1,0 +1,10 @@
+load("@rules_java//java:java_binary.bzl", "java_binary")
+
+# `bazel build //:server_deploy.jar` builds the implicit deploy jar: the class files of the binary and all of
+# its runtime deps, with Main-Class set. It is architecture-independent: one jar serves every platform.
+java_binary(
+    name = "server",
+    srcs = ["src/main/java/dev/planeo/healthz/Server.java"],
+    main_class = "dev.planeo.healthz.Server",
+    visibility = ["//visibility:public"],
+)

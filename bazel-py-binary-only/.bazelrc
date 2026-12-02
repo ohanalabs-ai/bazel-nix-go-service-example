@@ -1,0 +1,4 @@
+# Bazel settings for bazel-py-binary-only/ (Bazel version: .bazelversion, read by bazelisk).
+build --incompatible_strict_action_env
+# MODULE.bazel.lock is committed; the platform builds with --lockfile_mode=error.
+common --lockfile_mode=update

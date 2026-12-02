@@ -1,0 +1,18 @@
+# Shape D (Python): a py_binary and NO image rule. Its deployable is not one file: it is the launcher
+# plus the <name>.runfiles tree (sources, deps, and the hermetic interpreter). See README.md.
+module(
+    name = "py_binary_only",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "rules_python", version = "2.5.2")
+bazel_dep(name = "platforms", version = "1.1.0")
+
+# A hermetic CPython (python-build-standalone) chosen by the TARGET platform, so a build with
+# --platforms=//:linux_arm64 puts a Linux interpreter in the runfiles even on a macOS host. 3.13 is the
+# version of gcr.io/distroless/python3-debian13, the base the platform layers onto.
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    is_default = True,
+    python_version = "3.13",
+)

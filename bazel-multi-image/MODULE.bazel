@@ -1,0 +1,27 @@
+# Shape A, many images: one Bazel module, two services, two rules_oci image indexes
+# (//api:image and //worker:image). The platform discovers both and builds them as a matrix.
+module(
+    name = "multi_image",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "rules_go", version = "0.65.0")
+bazel_dep(name = "rules_oci", version = "2.3.5")
+bazel_dep(name = "rules_pkg", version = "1.3.0")
+bazel_dep(name = "platforms", version = "1.1.0")
+
+go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
+go_sdk.download(version = "1.26.11")
+
+# The base image, pinned by digest (an index: rules_oci picks the child per target platform).
+oci = use_extension("@rules_oci//oci:extensions.bzl", "oci")
+oci.pull(
+    name = "distroless_static",
+    digest = "sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5",
+    image = "gcr.io/distroless/static-debian13",
+    platforms = [
+        "linux/amd64",
+        "linux/arm64/v8",
+    ],
+)
+use_repo(oci, "distroless_static", "distroless_static_linux_amd64", "distroless_static_linux_arm64_v8")

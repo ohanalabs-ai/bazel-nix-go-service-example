@@ -1,0 +1,8 @@
+# Shape D (Java): a java_binary and NO image rule. The deployable is the implicit
+# <name>_deploy.jar (one self-contained jar); the platform packages it (see README.md).
+module(
+    name = "java_binary_only",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "rules_java", version = "9.9.0")

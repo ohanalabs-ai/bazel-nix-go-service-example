@@ -14,3 +14,19 @@ Each image is built from scratch. It contains a static Go binary (`/usr/local/bi
 docker run --rm -p 8080:8080 ghcr.io/planeodev/bazel-nix-go-service-example/bazel@sha256:<digest>
 curl http://localhost:8080/healthz   # ok
 ```
+
+## Bazel repo shapes (build-coverage examples)
+
+Real Bazel repos do not all end in a rules_oci image target. Each directory below is one shape the platform must build, proven locally with the pinned Bazel (`.bazelversion`), its lock file, and a digest-pinned base. The design that maps each shape to `oci-build-cicd.yaml` inputs is `products/devsecops-docker/DESIGN-bazel-build-coverage.md` in ohanalabs-ai/github-platform (issue https://github.com/ohanalabs-ai/github-platform/issues/82). CI is not wired for these directories yet. That waits for the design to be approved.
+
+| Directory | Shape | Bazel | What it proves |
+|---|---|---|---|
+| [`bazel/`](bazel/) | A: one rules_oci `oci_image_index` | 7.7.3 | Supported today (`bazel-image-target`) |
+| [`bazel-multi-image/`](bazel-multi-image/) | A: two `oci_image_index` targets in one module | 9.3.3 | Discovery query and a per-target matrix |
+| [`bazel-go-binary-only/`](bazel-go-binary-only/) | D: `go_binary`, no image rule | 9.3.3 | Cross-compiled static binary, layered onto `distroless/static` with crane. Also strategy (ii), the overlay module, for comparison. |
+| [`bazel-java-binary-only/`](bazel-java-binary-only/) | D: `java_binary` → `_deploy.jar` | 9.3.3 | One arch-independent jar on `distroless/java21` |
+| [`bazel-py-binary-only/`](bazel-py-binary-only/) | D: `py_binary` → launcher + runfiles | 9.3.3 | The runfiles tree with the hermetic CPython, on `distroless/cc` |
+| [`bazel-dockerfile/`](bazel-dockerfile/) | E: Bazel output, then a Dockerfile | 9.3.3 | `dist/linux_${TARGETARCH}/` staging and a reproducible `buildx` OCI layout |
+| [`bazel-workspace-legacy/`](bazel-workspace-legacy/) | G: WORKSPACE only | 7.7.3 | Pre-Bzlmod build, and the fact that it cannot run on Bazel 9 |
+
+[`tools/oci_layer.py`](tools/oci_layer.py) is a local proof helper (Python standard library only). It writes the reproducible layer tar that the platform's TypeScript would write in CI.
