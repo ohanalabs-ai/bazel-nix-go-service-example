@@ -16,9 +16,10 @@ bazel_dep(name = "rules_oci", version = "2.0.1")
 bazel_dep(name = "platforms", version = "0.0.10")
 
 # 2. The Go toolchain. The issue's bazel/ phase has no Nix, so rules_go downloads the Go SDK from
-#    go.dev (checksum-verified by rules_go). Go 1.23 to match the issue's `go_1_23` / go.mod.
+#    go.dev (checksum-verified by rules_go). The issue's `go_1_23` is end of life (Go supports the two newest
+#    minors), so this is the current release.
 go_sdk = use_extension("@rules_go//go:extensions.bzl", "go_sdk")
-go_sdk.download(version = "1.23.12")
+go_sdk.download(version = "1.27.4")
 
 # 3. CA certificates for the scratch image. The issue takes them from Nix (`pkgs.cacert`); without Nix
 #    they come from curl's dated extract of the Mozilla CA store (an immutable URL, pinned by SHA-256).
