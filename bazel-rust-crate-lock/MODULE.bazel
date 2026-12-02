@@ -1,0 +1,27 @@
+# Shape R (Rust, Cargo lock under a custom name): a rust_binary whose crates come from crate_universe
+# with a Cargo.lock-format file that is NOT named Cargo.lock. Only the MODULE.bazel names it, so an
+# analyzer that finds Cargo locks by file name misses it (see README.md).
+module(
+    name = "rust_crate_lock",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "rules_rust", version = "0.75.0")
+bazel_dep(name = "platforms", version = "1.1.0")
+
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+rust.toolchain(
+    edition = "2021",
+    versions = ["1.91.1"],
+)
+use_repo(rust, "rust_toolchains")
+
+register_toolchains("@rust_toolchains//:all")
+
+crate = use_extension("@rules_rust//crate_universe:extensions.bzl", "crate")
+crate.from_cargo(
+    name = "crates",
+    cargo_lockfile = "//third_party:Cargo.bazel.lock",
+    manifests = ["//third_party:Cargo.toml"],
+)
+use_repo(crate, "crates")

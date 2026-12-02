@@ -1,0 +1,13 @@
+# The crates //:server depends on. crate_universe (MODULE.bazel crate.from_cargo) resolves them from
+# Cargo.bazel.lock, a Cargo.lock-format file under another name.
+[package]
+name = "healthz-deps"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+tiny_http = "=0.12.0"

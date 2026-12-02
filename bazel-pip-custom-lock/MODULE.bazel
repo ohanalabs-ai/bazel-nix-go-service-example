@@ -1,0 +1,24 @@
+# Shape P (Python, pip lock under a custom name): a py_binary whose pip dependencies come from a
+# requirements lock that is NOT named requirements*.txt. Only the MODULE.bazel names it, so an
+# analyzer that finds pip locks by file name misses it (see README.md).
+module(
+    name = "pip_custom_lock",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "rules_python", version = "2.5.2")
+bazel_dep(name = "platforms", version = "1.1.0")
+
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    is_default = True,
+    python_version = "3.13",
+)
+
+pip = use_extension("@rules_python//python/extensions:pip.bzl", "pip")
+pip.parse(
+    hub_name = "pypi",
+    python_version = "3.13",
+    requirements_lock = "//third_party:py.lock",
+)
+use_repo(pip, "pypi")
