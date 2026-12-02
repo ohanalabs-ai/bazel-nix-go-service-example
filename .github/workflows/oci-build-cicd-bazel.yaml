@@ -9,8 +9,9 @@
 # https://github.com/ohanalabs-ai/github-platform/issues/82), like planeodev/docker-voting-app-example's
 # one file per service: every call of the reusable produces jobs with the same names.
 #
-# The reusable is pinned to the head of https://github.com/ohanalabs-ai/github-platform/pull/83 while that PR
-# is open; switch to @main once it merges.
+# The reusable is pinned by full SHA to a commit on ohanalabs-ai/github-platform main (92fa97c = the merge of
+# https://github.com/ohanalabs-ai/github-platform/pull/83). A pin moves only by a PR here, so a change to the shared
+# workflow reaches this build when it is reviewed in this repo too.
 name: 📦 bazel
 run-name: 📦 bazel image (bazel/ //:image) for ${{ github.event_name == 'pull_request' && format('PR {0}', github.event.pull_request.number) || github.ref_name }} @ ${{ github.sha }}
 
@@ -39,7 +40,7 @@ concurrency:
 jobs:
   image:
     name: 📦 bazel
-    uses: ohanalabs-ai/github-platform/.github/workflows/oci-build-cicd.yaml@e38d25aec358be405cdf6c1fb7177a6be5a92e01 # feat/oci-build-cicd-bazel (PR 83)
+    uses: ohanalabs-ai/github-platform/.github/workflows/oci-build-cicd.yaml@92fa97cb1b3814a4ece364a4b0185f1d0192fdd0 # main (merge of PR 83)
     permissions:
       contents: write           # releases on tags
       packages: write           # push to ghcr.io; pr-delete removes the PR preview package
