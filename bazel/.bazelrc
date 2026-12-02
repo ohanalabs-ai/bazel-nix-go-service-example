@@ -1,0 +1,6 @@
+# Bazel settings for the bazel/ example (Bazel version: .bazelversion, read by bazelisk).
+common --enable_bzlmod
+# Hermetic action environment: no PATH/LD_LIBRARY_PATH leaking from the host into actions.
+build --incompatible_strict_action_env
+# MODULE.bazel.lock is committed; CI runs with --lockfile_mode=error so a stale lock fails the build.
+common --lockfile_mode=update
