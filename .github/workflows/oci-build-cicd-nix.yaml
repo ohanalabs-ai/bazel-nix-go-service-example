@@ -36,7 +36,7 @@ concurrency:
 jobs:
   image:
     name: 🧊 nix
-    uses: ohanalabs-ai/github-platform/.github/workflows/oci-build-cicd.yaml@19e740bfa98cb5c73f6d22bf4dd695dcb53ac18d # feat/oci-build-cicd-nix
+    uses: ohanalabs-ai/github-platform/.github/workflows/oci-build-cicd.yaml@3bdaf98780995df5e351e994f088ebf48585c773 # feat/oci-build-cicd-nix
     permissions:
       contents: write           # releases on tags
       packages: write           # push to ghcr.io; pr-delete removes the PR preview package
