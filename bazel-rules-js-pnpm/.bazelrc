@@ -1,0 +1,4 @@
+# Bazel settings for bazel-rules-js-pnpm/ (Bazel version: .bazelversion, read by bazelisk).
+build --incompatible_strict_action_env
+# MODULE.bazel.lock is committed; a platform build runs with --lockfile_mode=error.
+common --lockfile_mode=update

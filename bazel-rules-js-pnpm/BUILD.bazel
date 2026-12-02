@@ -1,0 +1,22 @@
+load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_test")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+
+# :node_modules/<pkg> for every package in pnpm-lock.yaml's root importer.
+npm_link_all_packages(name = "node_modules")
+
+js_binary(
+    name = "server",
+    data = [
+        ":node_modules/express",
+    ],
+    entry_point = "server.js",
+)
+
+js_test(
+    name = "healthz_test",
+    data = [
+        "server.js",
+        ":node_modules/express",
+    ],
+    entry_point = "test/healthz.test.js",
+)
