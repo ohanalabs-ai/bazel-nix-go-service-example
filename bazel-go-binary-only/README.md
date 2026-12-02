@@ -29,30 +29,35 @@ This runs locally on macOS arm64 with Docker. The layer is written by `oci_layer
 
 ```bash
 # 0. Prerequisites: Docker, crane v0.22.1, a local registry (docker run -d -p 127.0.0.1:5055:5000 registry:3), bash.
-# 1. The layer writer is the platform's, not this repo's: fetch the reference copy at a pinned commit and check it.
-GP_SHA=120d34569fa1759b90c02563e1afcdd23e740cca
-LAYER="${TMPDIR:-/tmp}/oci_layer.py"
-curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/$GP_SHA/products/devsecops-docker/proof/oci_layer.py" -o "$LAYER"
-echo "0c3e88f2bbea2d93690d7aaf8969523a4dac64e86e6cf0e44c94e37667caf102  $LAYER" | shasum -a 256 -c -
+# 1. The layer and config writers are the platform's, not this repo's: fetch the reference copies at a pinned
+#    commit of ohanalabs-ai/github-platform and check them.
+GP_SHA=d951c1391bec6abf0cf685096e44574468443f86
+T="${TMPDIR:-/tmp}"
+curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/$GP_SHA/products/devsecops-docker/proof/oci_layer.py" -o "$T/oci_layer.py"
+curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/$GP_SHA/products/devsecops-docker/proof/oci_config.py" -o "$T/oci_config.py"
+printf "%s  %s\n" 0380d0375908e9fbc11116fe62a8a2529bcd159a650d7706468d4b581a5728ad "$T/oci_layer.py" 0ade184ec7c550154b9b2c4a80f9572b659473b3aa69a360a6041bbd85d0fc3f "$T/oci_config.py" | shasum -a 256 -c -
 BASE=gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 REPO=127.0.0.1:5055/bazel-go-binary-only
 mkdir -p .proof
+# 2. Per platform, the CI path of the design (§5): layer -> crane append to an ARCHIVE -> config -> digest -> push by digest
 for a in amd64 arm64; do
   bazel build //:server --platforms=//:linux_$a
   out="$(bazel info execution_root)/$(bazel cquery //:server --platforms=//:linux_$a --output=files)"
-  # --platform: refuse an ELF for the other CPU (Bazel reuses one output path for every --platforms value)
-  python3 -I "$LAYER" --platform=linux/$a .proof/layer-$a.tar /usr/local/bin/server="$out":0755
-  # crane append needs a tag: it goes to a scratch repository, and the image is then pushed BY DIGEST to $REPO
-  d=$(crane append --platform linux/$a -b "$BASE" -f .proof/layer-$a.tar -t "$REPO-scratch:$a" | sed 's/.*@//')
-  ref=$(crane mutate "$REPO-scratch@$d" --entrypoint /usr/local/bin/server --user 65532:65532 --exposed-ports 8080/tcp --repo "$REPO")
-  echo "${ref#*@}" > .proof/digest-$a
+  # --platform refuses an ELF for the other CPU: Bazel reuses one output path for every --platforms value
+  python3 -I "$T/oci_layer.py" --platform=linux/$a .proof/layer-$a.tar /usr/local/bin/server="$out":0755
+  echo "base family linux/$a: $(python3 -I "$T/oci_layer.py" --interp=linux/$a "$out")"   # static or cc, from PT_INTERP
+  crane append --platform linux/$a -b "$BASE" -f .proof/layer-$a.tar -t local/proof:$a -o .proof/raw-$a.tar
+  python3 -I "$T/oci_config.py" .proof/raw-$a.tar .proof/image-$a.tar '{"Entrypoint":["/usr/local/bin/server"],"ExposedPorts":["8080/tcp"]}'
+  d=$(crane digest --tarball .proof/image-$a.tar); echo "$d" > .proof/digest-$a
+  crane push .proof/image-$a.tar "$REPO@$d"   # by digest: no per-arch tag
 done
+# 3. The index. Locally crane writes it to a tag; in CI push.ts PUTs it by digest first (design §5).
 crane index append -m "$REPO@$(cat .proof/digest-amd64)" -m "$REPO@$(cat .proof/digest-arm64)" -t "$REPO:proof"
 docker run --rm -d -p 127.0.0.1:18080:8080 --platform linux/amd64 "$REPO@$(crane digest $REPO:proof)"
 curl --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:18080/healthz   # ok
 ```
 
-Results on 2026-12-02 (two runs gave identical digests):
+Results on 2026-12-02, rev. 3: the CI path (archive → config → push by digest), the block above run verbatim twice with identical digests:
 
 | What | Value |
 |---|---|
@@ -60,9 +65,9 @@ Results on 2026-12-02 (two runs gave identical digests):
 | binary linux/arm64 | `ba396c7136e01869ac0c8698a13cc559ab29065b2e69f726772e03548d0a7310` (ELF aarch64, statically linked) |
 | layer linux/amd64 | `sha256:1a52c1e45b3d46e6ed27e96fec7bbf10ef6e14839a021a4c56b1a8f04bd4a09a` (tar, uncompressed) |
 | layer linux/arm64 | `sha256:b32ea6d39e59eb887d99d9dd7cc127069c17432787a9247fd5e6c7fb99728ad0` |
-| image linux/amd64 | `sha256:b4357894058c1e8fa5e9c8eb11d054192d8fcd50cf1b85db8e9f0b61d08befa4` |
-| image linux/arm64 | `sha256:30dec5f5b3d01f924e4db7d60321251d650c808051725c217455a2c8b9ddee78` |
-| index | `sha256:856a3c783d230186fe0eca4c15fd631bad346f5ca1ea1107cdc74c776cda9a09` (linux/amd64 + linux/arm64/v8) |
+| image linux/amd64 | `sha256:7ede9a87d11c848a2386767efd219c980765b02f5aa8462054f5cc742e5653dd` |
+| image linux/arm64 | `sha256:694bedb53b65ace42fd6e058e9015c0a3e0d3db0f21fbc041f3b1bf368101c5a` |
+| index | `sha256:fb2936cbcabed311ab95c2b6b7988f479df75db8cd47b16ca96697aae76d4428` (linux/amd64 + linux/arm64/v8) |
 | run | `/healthz` returned `ok` on both `--platform linux/amd64` and `linux/arm64`, running as user `65532:65532` |
 
 ## Strategy (ii) for comparison: a generated overlay module
@@ -78,9 +83,9 @@ It also showed why strategy (ii) is not the default:
 
 | Need | Value |
 |---|---|
-| Find the target | `bazel query 'kind("go_binary", //...)'`: exactly one result, or the `bazel-binary-target` input (`//:server`) |
+| Find the target | Discovery (design §8): every non-test, non-tool `go_binary` is a leg; `bazel-targets` selects (`//:server`) |
 | Get the output | `bazel cquery <target> --platforms=<p> --output=files` gives one file. Copy it out per platform. |
 | Platforms | The repo's `platform()` targets, or platforms the platform injects. The design doc discusses rules_go's `@rules_go//go/toolchain:linux_{amd64,arm64}`. |
-| Base image | `gcr.io/distroless/static-debian13:nonroot`, pinned by digest. That needs `pure = "on"` or `CGO_ENABLED=0`. A cgo binary needs `cc-debian13` instead. |
+| Base image | Chosen from the ELF (`oci_layer.py --interp`): no `PT_INTERP` → `gcr.io/distroless/static-debian13:nonroot` (this binary, `pure = "on"`); a glibc interpreter (cgo) → `cc-debian13` |
 | Entrypoint / user | `/usr/local/bin/<binary name>`, `65532:65532`, `8080/tcp` from the input or no port |
 | SBOM | rules_go writes no module build info, so a scan finds 0 Go packages. See the SBOM item in the design doc. |

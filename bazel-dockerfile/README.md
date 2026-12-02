@@ -21,10 +21,10 @@ The per-arch staging uses the platform's layer writer as a guard only. Its `--pl
 
 ```bash
 cd bazel-dockerfile
-GP_SHA=120d34569fa1759b90c02563e1afcdd23e740cca
+GP_SHA=d951c1391bec6abf0cf685096e44574468443f86
 LAYER="${TMPDIR:-/tmp}/oci_layer.py"
 curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/$GP_SHA/products/devsecops-docker/proof/oci_layer.py" -o "$LAYER"
-echo "0c3e88f2bbea2d93690d7aaf8969523a4dac64e86e6cf0e44c94e37667caf102  $LAYER" | shasum -a 256 -c -
+echo "0380d0375908e9fbc11116fe62a8a2529bcd159a650d7706468d4b581a5728ad  $LAYER" | shasum -a 256 -c -
 # 1. Bazel: one binary per platform, staged where the Dockerfile expects it, checked for its CPU
 for a in amd64 arm64; do
   bazel build //:server --platforms=//:linux_$a
@@ -65,4 +65,4 @@ The first proof (rev. 1) used Docker's default builder with the containerd image
 1. **`oci-build-cicd.yaml` with `packaging: dockerfile`**. The workflow runs the Bazel step it already has (per platform, `--platforms`, the same cache), stages each output at `dist/linux_<arch>/<name>`, and runs `docker buildx build --output type=oci` into a layout. The existing crane push, tag and attest path then takes over. One job, and the PR, ref and release jobs stay the same.
 2. **A `pre-build-command` input on `docker-multiarch-cicd.yaml`** that runs before bake. This is less work in `docker-multiarch-cicd.yaml`, but bake then builds from a context that a script produced, and a script that runs Bazel inside a Docker-pipeline input gets none of the Bazel cache handling.
 
-Inputs needed with option 1: `packaging: dockerfile`, `bazel-binary-target: //:server` (or discovery), `dockerfile: Dockerfile` (default) and `dockerfile-stage-dir: dist` (default). The Dockerfile's naming contract, `dist/linux_${TARGETARCH}/<name>`, is the platform's convention, and it is documented in the design doc.
+Inputs needed with option 1 (design rev. 3, §3 E): `packaging: dockerfile` (shape E is never auto-detected) and `bazel-targets: //:server` (the binaries to stage). The Dockerfile name (`Dockerfile`) and the stage directory (`dist`) are fixed. The Dockerfile's naming contract, `dist/linux_${TARGETARCH}/<name>`, is the platform's convention, and it is documented in the design doc.

@@ -1,6 +1,6 @@
 # bazel-rust-binary-only/: a `rust_binary` and no image rule
 
-**Shape D (Rust)** of the Bazel build-coverage design (https://github.com/ohanalabs-ai/github-platform/issues/82). It uses rules_rust (https://github.com/bazelbuild/rules_rust, Apache-2.0) with **no third-party crates**: there is no `crate_universe` and no `Cargo.lock`. The crate-lock shape is `bazel-rust-crate-lock/`, a separate example. The binary links glibc dynamically, and zig cc (hermetic_cc_toolchain) is the linker for both Linux targets.
+**Shape D (Rust)** of the Bazel build-coverage design (https://github.com/ohanalabs-ai/github-platform/issues/82). It uses rules_rust (https://github.com/bazelbuild/rules_rust, Apache-2.0) with **no third-party crates**: there is no `crate_universe` and no `Cargo.lock`. The crate-lock shape is `bazel-rust-crate-lock/`, planned in another PR (not in this one). The binary links glibc dynamically, and zig cc (hermetic_cc_toolchain) is the linker for both Linux targets.
 
 | File | What it does |
 |---|---|
@@ -28,30 +28,35 @@ The setup is the same as in [`../bazel-go-binary-only/`](../bazel-go-binary-only
 
 ```bash
 # 0. Prerequisites: Docker, crane v0.22.1, a local registry (docker run -d -p 127.0.0.1:5055:5000 registry:3), bash.
-# 1. The layer writer is the platform's, not this repo's: fetch the reference copy at a pinned commit and check it.
-GP_SHA=120d34569fa1759b90c02563e1afcdd23e740cca
-LAYER="${TMPDIR:-/tmp}/oci_layer.py"
-curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/$GP_SHA/products/devsecops-docker/proof/oci_layer.py" -o "$LAYER"
-echo "0c3e88f2bbea2d93690d7aaf8969523a4dac64e86e6cf0e44c94e37667caf102  $LAYER" | shasum -a 256 -c -
+# 1. The layer and config writers are the platform's, not this repo's: fetch the reference copies at a pinned
+#    commit of ohanalabs-ai/github-platform and check them.
+GP_SHA=d951c1391bec6abf0cf685096e44574468443f86
+T="${TMPDIR:-/tmp}"
+curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/$GP_SHA/products/devsecops-docker/proof/oci_layer.py" -o "$T/oci_layer.py"
+curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/$GP_SHA/products/devsecops-docker/proof/oci_config.py" -o "$T/oci_config.py"
+printf "%s  %s\n" 0380d0375908e9fbc11116fe62a8a2529bcd159a650d7706468d4b581a5728ad "$T/oci_layer.py" 0ade184ec7c550154b9b2c4a80f9572b659473b3aa69a360a6041bbd85d0fc3f "$T/oci_config.py" | shasum -a 256 -c -
 BASE=gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2
 REPO=127.0.0.1:5055/bazel-rust-binary-only
 mkdir -p .proof
+# 2. Per platform, the CI path of the design (§5): layer -> crane append to an ARCHIVE -> config -> digest -> push by digest
 for a in amd64 arm64; do
   bazel build //:server --platforms=//:linux_$a
   out="$(bazel info execution_root)/$(bazel cquery //:server --platforms=//:linux_$a --output=files)"
-  # --platform: refuse an ELF for the other CPU (Bazel reuses one output path for every --platforms value)
-  python3 -I "$LAYER" --platform=linux/$a .proof/layer-$a.tar /usr/local/bin/server="$out":0755
-  # crane append needs a tag: it goes to a scratch repository, and the image is then pushed BY DIGEST to $REPO
-  d=$(crane append --platform linux/$a -b "$BASE" -f .proof/layer-$a.tar -t "$REPO-scratch:$a" | sed 's/.*@//')
-  ref=$(crane mutate "$REPO-scratch@$d" --entrypoint /usr/local/bin/server --user 65532:65532 --exposed-ports 8080/tcp --repo "$REPO")
-  echo "${ref#*@}" > .proof/digest-$a
+  # --platform refuses an ELF for the other CPU: Bazel reuses one output path for every --platforms value
+  python3 -I "$T/oci_layer.py" --platform=linux/$a .proof/layer-$a.tar /usr/local/bin/server="$out":0755
+  echo "base family linux/$a: $(python3 -I "$T/oci_layer.py" --interp=linux/$a "$out")"   # static or cc, from PT_INTERP
+  crane append --platform linux/$a -b "$BASE" -f .proof/layer-$a.tar -t local/proof:$a -o .proof/raw-$a.tar
+  python3 -I "$T/oci_config.py" .proof/raw-$a.tar .proof/image-$a.tar '{"Entrypoint":["/usr/local/bin/server"],"ExposedPorts":["8080/tcp"]}'
+  d=$(crane digest --tarball .proof/image-$a.tar); echo "$d" > .proof/digest-$a
+  crane push .proof/image-$a.tar "$REPO@$d"   # by digest: no per-arch tag
 done
+# 3. The index. Locally crane writes it to a tag; in CI push.ts PUTs it by digest first (design §5).
 crane index append -m "$REPO@$(cat .proof/digest-amd64)" -m "$REPO@$(cat .proof/digest-arm64)" -t "$REPO:proof"
 docker run --rm -d -p 127.0.0.1:18260:8080 --platform linux/amd64 "$REPO@$(crane digest $REPO:proof)"
 curl --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:18260/healthz   # ok
 ```
 
-Results on 2026-12-02 (two runs gave identical digests):
+Results on 2026-12-02, rev. 3: the CI path (archive → config → push by digest), the block above run verbatim twice with identical digests:
 
 | What | Value |
 |---|---|
@@ -59,9 +64,9 @@ Results on 2026-12-02 (two runs gave identical digests):
 | binary linux/arm64 | `b5a31003d3baa040ea5abf73ae0cadbf81acbaa232a981903a31c8628c5f62d1` (4,656,928 bytes) |
 | layer linux/amd64 | `sha256:06eafc06ac3f9dcef5c5509fc582f5351de2a26fc2f0032d32deabeeeaab3c90` |
 | layer linux/arm64 | `sha256:4b875620dd6ec7837d0f2c872a1c87f6b87ea05cea6ba225ba3f4eac5ea2320d` |
-| image linux/amd64 | `sha256:1170ced229a62c79948eb7ea86aa142a374a6624353adf62bec27bdf04edd8bf` |
-| image linux/arm64 | `sha256:6aa486d929d3e72993342e73fbfb7be6273b9265abe3c5a0e0a8dfdd6e71cbd7` |
-| index | `sha256:a9397975cda95f5d46453cae182844af60ff944ffcad5181a410ef059bc690c5` |
+| image linux/amd64 | `sha256:f8c94fd235d48f47d92db3a7dff40756e84a5e1848af427207af690170e58d3b` |
+| image linux/arm64 | `sha256:b389029767bb4e31de388489bb932a2c911ced4b09689c39caa5dbb065b1e347` |
+| index | `sha256:c6210c553d81868a7f7e9d70cd87faba18178a1cf15d14642fe2d8f1c91eaac1` |
 | run | `/healthz` returned `ok` on linux/amd64 and linux/arm64, running as user `65532:65532` |
 
 ## What the platform needs for this shape

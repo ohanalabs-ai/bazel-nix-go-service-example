@@ -17,7 +17,7 @@ curl http://localhost:8080/healthz   # ok
 
 ## Bazel repo shapes (build-coverage examples)
 
-Real Bazel repos do not all end in a rules_oci image target. Each directory below is one shape the platform must build, proven locally with the pinned Bazel (`.bazelversion`), its lock file (every Bzlmod example's `.bazelrc` sets `--lockfile_mode=error`), and a digest-pinned base. Every image was built twice with identical digests, pushed by digest, and answered `/healthz` with `ok` on linux/amd64 and linux/arm64 as uid 65532. The design that maps each shape to `oci-build-cicd.yaml` inputs is `products/devsecops-docker/DESIGN-bazel-build-coverage.md` in ohanalabs-ai/github-platform (issue https://github.com/ohanalabs-ai/github-platform/issues/82). CI is not wired for these directories yet. That waits for the design to be approved.
+Real Bazel repos do not all end in a rules_oci image target. Each directory below is one shape the platform must build, proven locally with the pinned Bazel (`.bazelversion`), its lock file (every Bzlmod example's `.bazelrc` sets `--lockfile_mode=error`), and a digest-pinned base. Every image was built twice with identical digests (each per-arch image pushed by digest; locally the index goes to a tag, in CI it is PUT by digest), and answered `/healthz` with `ok` on linux/amd64 and linux/arm64 as uid 65532. The design that maps each shape to `oci-build-cicd.yaml` inputs is `products/devsecops-docker/DESIGN-bazel-build-coverage.md` in ohanalabs-ai/github-platform (issue https://github.com/ohanalabs-ai/github-platform/issues/82). CI is not wired for these directories yet. That waits for the design to be approved.
 
 | Directory | Shape | Bazel | What it proves |
 |---|---|---|---|
@@ -35,8 +35,8 @@ Real Bazel repos do not all end in a rules_oci image target. Each directory belo
 **The packaging step is the platform's, not the repo's.** For shape D (binaries only), CI's `oci-build-cicd.yaml` builds the binary, writes the image layer and appends it to a pinned distroless base, so a real repo adds nothing beyond its `BUILD` files. The local proofs in the `*-binary-only` READMEs use the platform's reference layer writer. They fetch it from ohanalabs-ai/github-platform at a pinned commit and verify it:
 
 ```bash
-curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/120d34569fa1759b90c02563e1afcdd23e740cca/products/devsecops-docker/proof/oci_layer.py" -o "${TMPDIR:-/tmp}/oci_layer.py"
-echo "0c3e88f2bbea2d93690d7aaf8969523a4dac64e86e6cf0e44c94e37667caf102  ${TMPDIR:-/tmp}/oci_layer.py" | shasum -a 256 -c -
+curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/d951c1391bec6abf0cf685096e44574468443f86/products/devsecops-docker/proof/oci_layer.py" -o "${TMPDIR:-/tmp}/oci_layer.py"
+echo "0380d0375908e9fbc11116fe62a8a2529bcd159a650d7706468d4b581a5728ad  ${TMPDIR:-/tmp}/oci_layer.py" | shasum -a 256 -c -
 ```
 
 That file is the reference implementation, with golden vectors in `proof/vectors.json` next to it. The platform's TypeScript layer writer must reproduce those vectors byte for byte, and the Python file never runs in CI.

@@ -1,5 +1,5 @@
 # Shape D (Node): a rules_js js_binary and NO image rule. No npm dependencies, so no pnpm lock and no
-# npm_translate_lock (the pnpm-lock shape is bazel-rules-js-pnpm/). The platform packages it (README.md).
+# npm_translate_lock (the pnpm-lock shape, bazel-rules-js-pnpm/, is planned in another PR). The platform packages it (README.md).
 module(
     name = "node_binary_only",
     version = "0.1.0",

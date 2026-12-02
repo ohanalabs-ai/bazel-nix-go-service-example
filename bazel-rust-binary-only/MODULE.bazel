@@ -1,5 +1,5 @@
 # Shape D (Rust): a rust_binary and NO image rule, and NO third-party crates (no crate_universe, no
-# Cargo.lock: the crate-lock shape is bazel-rust-crate-lock/). It links glibc dynamically, so it runs on
+# Cargo.lock: the crate-lock shape, bazel-rust-crate-lock/, is planned in another PR). It links glibc dynamically, so it runs on
 # gcr.io/distroless/cc. The platform packages it (README.md).
 module(
     name = "rust_binary_only",
