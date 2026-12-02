@@ -1,0 +1,8 @@
+# Bazel settings for bazel-node-binary-only/ (Bazel version: .bazelversion, read by bazelisk).
+build --incompatible_strict_action_env
+# The JavaScript launcher instead of the default bash launcher: js_binary's executable becomes a small
+# native stub (hermetic_launcher) that execs node on <name>_/<name>.cjs. Distroless has no bash.
+# https://github.com/aspect-build/rules_js/blob/main/docs/hermetic_launcher.md
+common --@aspect_rules_js//js:use_hermetic_launcher
+# MODULE.bazel.lock is committed and must be current: a stale lock fails the build (the platform runs the same mode).
+common --lockfile_mode=error
