@@ -1,0 +1,3 @@
+# pnpm settings. rules_js requires an explicit allowBuilds list (pnpm >= 10.26): no dependency here runs
+# an install script, so the list is empty and rules_js generates no lifecycle-hook actions.
+allowBuilds: {}
