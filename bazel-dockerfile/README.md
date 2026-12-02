@@ -11,38 +11,52 @@
 
 ## Build (local proof)
 
+This is rev. 2 of the proof. It matches what the design specifies for CI:
+- a **`docker-container` builder** pinned to BuildKit v0.35.1 by digest;
+- an OCI layout **directory** (`tar=false`);
+- **no buildx attestations** (`--provenance=false --sbom=false`), so the index holds exactly the two images;
+- a **fixed `SOURCE_DATE_EPOCH`**. CI uses the head commit's time (`git log -1 --format=%ct <head-sha>`); the proof pins a constant so this README's digests stay checkable.
+
+The per-arch staging uses the platform's layer writer as a guard only. Its `--platform` check refuses an ELF for the other CPU, because Bazel reuses one output path for every `--platforms` value. Run the commands in bash.
+
 ```bash
 cd bazel-dockerfile
-# 1. Bazel: one binary per platform, staged where the Dockerfile expects it
+GP_SHA=120d34569fa1759b90c02563e1afcdd23e740cca
+LAYER="${TMPDIR:-/tmp}/oci_layer.py"
+curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/$GP_SHA/products/devsecops-docker/proof/oci_layer.py" -o "$LAYER"
+echo "0c3e88f2bbea2d93690d7aaf8969523a4dac64e86e6cf0e44c94e37667caf102  $LAYER" | shasum -a 256 -c -
+# 1. Bazel: one binary per platform, staged where the Dockerfile expects it, checked for its CPU
 for a in amd64 arm64; do
   bazel build //:server --platforms=//:linux_$a
   mkdir -p dist/linux_$a
-  cp -f "$(bazel cquery //:server --platforms=//:linux_$a --output=files)" dist/linux_$a/server
+  cp -f "$(bazel info execution_root)/$(bazel cquery //:server --platforms=//:linux_$a --output=files)" dist/linux_$a/server
+  python3 -I "$LAYER" --platform=linux/$a "${TMPDIR:-/tmp}/guard-$a.tar" /x=dist/linux_$a/server:0755
 done
-# 2. Docker: a multi-platform build; BuildKit sets TARGETARCH per platform
-SOURCE_DATE_EPOCH=0 docker buildx build --platform linux/amd64,linux/arm64 --provenance=false --sbom=false \
-  --output type=oci,dest=.proof/oci.tar,rewrite-timestamp=true .
-mkdir -p .proof/layout && tar -xf .proof/oci.tar -C .proof/layout
-crane push .proof/layout 127.0.0.1:5055/bazel-dockerfile:latest
-docker run --rm -d -p 127.0.0.1:18140:8080 --platform linux/arm64 127.0.0.1:5055/bazel-dockerfile@sha256:a3971dee5d929ad6dd75b2538fb5c213c66db4a48fecf05aebbd71aebc43f37e
+# 2. Docker: a multi-platform build on a pinned docker-container builder; BuildKit sets TARGETARCH per platform
+docker buildx create --name bazel-coverage --driver docker-container \
+  --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+SOURCE_DATE_EPOCH=1764633600 docker buildx build --builder bazel-coverage --platform linux/amd64,linux/arm64 \
+  --provenance=false --sbom=false --output type=oci,dest=.proof/layout,tar=false,rewrite-timestamp=true .
+crane push .proof/layout 127.0.0.1:5055/bazel-dockerfile:proof
+docker run --rm -d -p 127.0.0.1:18140:8080 --platform linux/arm64 127.0.0.1:5055/bazel-dockerfile@sha256:a53a5af489d15777aeac3661e296ab31931c8fb1e293fdb73df3e8d499d4f074
 curl --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:18140/healthz   # ok
 ```
 
-Results on 2026-12-02 (Docker 29.5.2 with its containerd image store; two runs gave identical digests):
+Results on 2026-12-02 (two runs gave identical digests):
 
 | What | Value |
 |---|---|
 | `dist/linux_amd64/server` | `69aa413688a3de16f46cb9a757212382766b6feb059f3ed11f5d049df207dc04` |
 | `dist/linux_arm64/server` | `dfa041e9f883af7e263ed346c2b36ca41010f5cac9dce17b2ac7c9669fcd7fd2` |
-| image linux/amd64 | `sha256:844631d1d70d03ae6088119830e80123f2020f6a646a530171ba917bfe781dd3` |
-| image linux/arm64 | `sha256:f242205d271a8018ab3e67e8f643184d0d8dbe273425eec8d73738e3430988e2` |
-| index (OCI layout root = pushed digest) | `sha256:a3971dee5d929ad6dd75b2538fb5c213c66db4a48fecf05aebbd71aebc43f37e` |
+| image linux/amd64 | `sha256:ea2dcda6825b07b83357e55b66eff06312cf52be8ed78ba0fc701fc0bbcf99b3` |
+| image linux/arm64 | `sha256:27782e3042e840d9a8e2fd3e14592a76bfee7e969e170c71f25b53a32f9756b2` |
+| index (OCI layout root = pushed digest) | `sha256:a53a5af489d15777aeac3661e296ab31931c8fb1e293fdb73df3e8d499d4f074` |
 | run | `/healthz` returned `ok` on linux/amd64 and linux/arm64, running as user `65532:65532` |
 | bake | `docker compose config -q` passes, and `docker buildx bake --print -f docker-compose.yaml` shows target `server` (context `.`, `Dockerfile`) |
 
-The binaries differ from `../bazel-go-binary-only/`'s only because `main.go` logs a different name.
+The first proof (rev. 1) used Docker's default builder with the containerd image store, `SOURCE_DATE_EPOCH=0` and a tar output. It gave index `sha256:a3971dee…`: amd64 `f242205d…` and arm64 `844631d1…`. The rev. 1 README had those two per-arch digests swapped. The binaries differ from `../bazel-go-binary-only/`'s only because `main.go` logs a different name.
 
-`SOURCE_DATE_EPOCH=0` plus `rewrite-timestamp=true` is what makes the Docker half reproducible. Without them, BuildKit stamps the build time into the config and the layers.
+`SOURCE_DATE_EPOCH` plus `rewrite-timestamp=true` is what makes the Docker half reproducible. Without them, BuildKit stamps the build time into the config and the layers.
 
 ## What the platform needs for this shape
 

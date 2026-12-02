@@ -9,8 +9,8 @@ bazel_dep(name = "rules_python", version = "2.5.2")
 bazel_dep(name = "platforms", version = "1.1.0")
 
 # A hermetic CPython (python-build-standalone) chosen by the TARGET platform, so a build with
-# --platforms=//:linux_arm64 puts a Linux interpreter in the runfiles even on a macOS host. 3.13 is the
-# version of gcr.io/distroless/python3-debian13, the base the platform layers onto.
+# --platforms=//:linux_arm64 puts a Linux interpreter in the runfiles even on a macOS host. The image runs
+# THIS interpreter on gcr.io/distroless/cc (glibc only, no Python of its own): see README.md.
 python = use_extension("@rules_python//python/extensions:python.bzl", "python")
 python.toolchain(
     is_default = True,

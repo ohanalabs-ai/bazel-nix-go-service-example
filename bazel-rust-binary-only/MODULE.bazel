@@ -1,0 +1,39 @@
+# Shape D (Rust): a rust_binary and NO image rule, and NO third-party crates (no crate_universe, no
+# Cargo.lock: the crate-lock shape is bazel-rust-crate-lock/). It links glibc dynamically, so it runs on
+# gcr.io/distroless/cc. The platform packages it (README.md).
+module(
+    name = "rust_binary_only",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "rules_rust", version = "0.75.0")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "hermetic_cc_toolchain", version = "4.3.0")
+
+# rustc and the standard library for both Linux targets, fetched for the host (exec) platform.
+# Rust 1.97.1, not the rules_rust 0.75.0 default 1.99.1: rustc >= 1.98 passes --fix-cortex-a53-843419 when it
+# links aarch64-linux, and zig cc rejects that flag (https://github.com/uber/hermetic_cc_toolchain/issues/269).
+rust = use_extension("@rules_rust//rust:extensions.bzl", "rust")
+rust.toolchain(
+    edition = "2021",
+    extra_target_triples = [
+        "aarch64-unknown-linux-gnu",
+        "x86_64-unknown-linux-gnu",
+    ],
+    versions = ["1.97.1"],
+)
+use_repo(rust, "rust_toolchains")
+
+register_toolchains("@rust_toolchains//:all")
+
+# The C linker rustc drives for a Linux TARGET: zig cc (glibc 2.28 ABI), hermetic. Only the two Linux target
+# toolchains are registered: rules_rust's own exec tools (process_wrapper) are built for the HOST, and zig's
+# macOS linker rejects rustc's `-oso_prefix`, so the host keeps Bazel's default C toolchain for those tools.
+# Nothing built for the host goes into the image.
+toolchains = use_extension("@hermetic_cc_toolchain//toolchain:ext.bzl", "toolchains")
+use_repo(toolchains, "zig_sdk")
+
+register_toolchains(
+    "@zig_sdk//toolchain:linux_amd64_gnu.2.28",
+    "@zig_sdk//toolchain:linux_arm64_gnu.2.28",
+)

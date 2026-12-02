@@ -6,7 +6,7 @@
 |---|---|
 | `.bazelversion` | Bazel 9.3.3. Bzlmod is always on and there is no WORKSPACE. |
 | `MODULE.bazel` | rules_go 0.65.0, platforms 1.1.0 and Go SDK 1.26.11. Nothing about images. |
-| `MODULE.bazel.lock` | The resolved module graph. `bazel build --lockfile_mode=error` passes. |
+| `MODULE.bazel.lock` | The resolved module graph. `.bazelrc` sets `--lockfile_mode=error`, so a stale lock fails every command in this README. |
 | `BUILD.bazel` | `//:server` is a `go_binary` with `pure = "on"`, so it has no cgo and no libc. It also defines `//:linux_amd64` and `//:linux_arm64`. |
 | `main.go` | `GET /healthz` returns `ok` on `:8080`. |
 
@@ -25,26 +25,30 @@ Multi-arch is a cross-compile. One host builds both Linux architectures by chang
 
 ## Proof of packaging strategy (i): crane layers the binary onto distroless
 
-This runs locally on macOS arm64 with Docker. It needs a local registry (`docker run -d -p 127.0.0.1:5055:5000 registry:3`) and crane v0.22.1, the version `oci-build-cicd.yaml` pins. The layer is written by `oci_layer.py`, the platform's **reference** layer writer: uid/gid 0, mtime 0 and sorted entries. It lives in ohanalabs-ai/github-platform at `products/devsecops-docker/proof/`, and the commands fetch it at a pinned commit and check its sha256. In CI the platform does this step itself, in TypeScript that must reproduce that file's golden vectors byte for byte, so this repo carries no packaging code. Run the commands in `bash`: zsh reads `$REPO:a` as a modifier.
+This runs locally on macOS arm64 with Docker. The layer is written by `oci_layer.py`, the platform's **reference** layer writer, which lives in ohanalabs-ai/github-platform at `products/devsecops-docker/proof/`. The commands fetch it at a pinned commit and check its sha256, so this repo carries no packaging code. In CI the platform does this step itself, in TypeScript that must reproduce that file's golden vectors byte for byte. Images are pushed **by digest**, with no per-arch tags, as the platform's IMAGES contract does. Run the commands in `bash`: zsh reads `$REPO:a` as a modifier.
 
 ```bash
-# The layer writer is the platform's, not this repo's: fetch the reference copy at a pinned commit and check it
-GP_SHA=8d8b8e6199c33cd6ba98c9375a5f8b5503b931bd
+# 0. Prerequisites: Docker, crane v0.22.1, a local registry (docker run -d -p 127.0.0.1:5055:5000 registry:3), bash.
+# 1. The layer writer is the platform's, not this repo's: fetch the reference copy at a pinned commit and check it.
+GP_SHA=120d34569fa1759b90c02563e1afcdd23e740cca
 LAYER="${TMPDIR:-/tmp}/oci_layer.py"
 curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/$GP_SHA/products/devsecops-docker/proof/oci_layer.py" -o "$LAYER"
-echo "86241b552664946e5c2891246dfd48792edb4927adbd9ab1beb17db0381bba97  $LAYER" | shasum -a 256 -c -
+echo "0c3e88f2bbea2d93690d7aaf8969523a4dac64e86e6cf0e44c94e37667caf102  $LAYER" | shasum -a 256 -c -
 BASE=gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 REPO=127.0.0.1:5055/bazel-go-binary-only
 mkdir -p .proof
 for a in amd64 arm64; do
   bazel build //:server --platforms=//:linux_$a
-  cp -f "$(bazel cquery //:server --platforms=//:linux_$a --output=files)" .proof/bin-$a
-  python3 -I "$LAYER" .proof/layer-$a.tar /usr/local/bin/server=.proof/bin-$a:0755
-  crane append --platform linux/$a -b "$BASE" -f .proof/layer-$a.tar -t "$REPO:$a"
-  crane mutate "$REPO:$a" --entrypoint /usr/local/bin/server --user 65532:65532 --exposed-ports 8080/tcp -t "$REPO:$a"
+  out="$(bazel info execution_root)/$(bazel cquery //:server --platforms=//:linux_$a --output=files)"
+  # --platform: refuse an ELF for the other CPU (Bazel reuses one output path for every --platforms value)
+  python3 -I "$LAYER" --platform=linux/$a .proof/layer-$a.tar /usr/local/bin/server="$out":0755
+  # crane append needs a tag: it goes to a scratch repository, and the image is then pushed BY DIGEST to $REPO
+  d=$(crane append --platform linux/$a -b "$BASE" -f .proof/layer-$a.tar -t "$REPO-scratch:$a" | sed 's/.*@//')
+  ref=$(crane mutate "$REPO-scratch@$d" --entrypoint /usr/local/bin/server --user 65532:65532 --exposed-ports 8080/tcp --repo "$REPO")
+  echo "${ref#*@}" > .proof/digest-$a
 done
-crane index append -m "$REPO:amd64" -m "$REPO:arm64" -t "$REPO:latest"
-docker run --rm -d -p 127.0.0.1:18080:8080 --platform linux/amd64 "$REPO@$(crane digest $REPO:latest)"
+crane index append -m "$REPO@$(cat .proof/digest-amd64)" -m "$REPO@$(cat .proof/digest-arm64)" -t "$REPO:proof"
+docker run --rm -d -p 127.0.0.1:18080:8080 --platform linux/amd64 "$REPO@$(crane digest $REPO:proof)"
 curl --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:18080/healthz   # ok
 ```
 

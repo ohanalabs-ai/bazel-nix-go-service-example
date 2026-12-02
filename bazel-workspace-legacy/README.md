@@ -26,11 +26,11 @@ USE_BAZEL_VERSION=9.3.3 bazel build //:server
 # ERROR: … No repository visible as '@io_bazel_rules_go' from main repository.
 ```
 
-That failed Bazel 9 run also **writes an empty `MODULE.bazel` and a `MODULE.bazel.lock`** into the directory, so a later Bazel 7 build would see a module. The platform must never run a Bazel version newer than `.bazelversion` on a checkout it intends to build.
+That failed Bazel 9 run also **writes a `MODULE.bazel` (a reminder comment, no dependencies) and a `MODULE.bazel.lock`** into the directory. Bazel does that whenever Bzlmod is on and no `MODULE.bazel` exists, on Bazel 7 and 8 too, not only on 9. Here `.bazelrc` turns Bzlmod off, so a later Bazel 7.7.3 build ignores the file. The checkout is dirty anyway, and a platform that tests for `MODULE.bazel` *after* any Bazel call would classify this repo as Bzlmod. That is why the platform must detect the shape before it runs Bazel at all, and fail if a Bazel call creates either file (`git status --porcelain`). The files were deleted after this test.
 
 ## Proof of packaging strategy (i)
 
-This is the same layering as [`../bazel-go-binary-only/`](../bazel-go-binary-only/README.md), with the same distroless digest. WORKSPACE makes no difference to the packaging step: the output is still one static binary per platform.
+This is the same layering as [`../bazel-go-binary-only/`](../bazel-go-binary-only/README.md), with the same commands, the fetched `oci_layer.py` and its `--platform` guard, push by digest, and the same distroless digest. The rev. 2 run, with the current layer writer, gave the same digests as rev. 1. WORKSPACE makes no difference to the packaging step: the output is still one static binary per platform.
 
 | What | Value |
 |---|---|
@@ -43,7 +43,7 @@ This is the same layering as [`../bazel-go-binary-only/`](../bazel-go-binary-onl
 
 ## What the platform needs for this shape
 
-- `actions/oci/build.ts` today refuses a context without `MODULE.bazel`. For WORKSPACE it should accept `WORKSPACE` or `WORKSPACE.bazel` **if** `.bazelversion` is at most 8.x. It should fail with a clear message for 9.x and for a missing `.bazelversion`, because bazelisk would pick the latest version, which cannot build WORKSPACE.
+- `actions/oci/build.ts` today refuses a context without `MODULE.bazel`. For WORKSPACE it should accept `WORKSPACE` or `WORKSPACE.bazel` **if** `.bazelversion` is at most 8.x. It should fail with a clear message for 9.x and for a missing `.bazelversion`. Today `actions/oci/tools.ts` falls back to its default Bazel (9.3.3) with a warning when `.bazelversion` is missing, and Bazel 9 cannot build WORKSPACE.
 - There is no lock file, so `--lockfile_mode=error` does not apply. Reproducibility rests on the `sha256` of each `http_archive`. The platform should warn on an `http_archive` without a `sha256`; Vionix can find those.
 - The cache key cannot hash `MODULE.bazel.lock`. It hashes `WORKSPACE` plus `.bazelversion` instead.
 - Recommendation: support WORKSPACE for **build and packaging only, on Bazel 7 and 8**, and recommend migrating to Bzlmod (https://bazel.build/external/migration). Do not invest beyond that: Bazel 9 removed WORKSPACE.

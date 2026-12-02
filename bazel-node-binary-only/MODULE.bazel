@@ -1,0 +1,14 @@
+# Shape D (Node): a rules_js js_binary and NO image rule. No npm dependencies, so no pnpm lock and no
+# npm_translate_lock (the pnpm-lock shape is bazel-rules-js-pnpm/). The platform packages it (README.md).
+module(
+    name = "node_binary_only",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "aspect_rules_js", version = "3.6.1")
+bazel_dep(name = "rules_nodejs", version = "6.7.7")
+bazel_dep(name = "platforms", version = "1.1.0")
+
+# The hermetic Node.js runtime, chosen per TARGET platform; 24 matches gcr.io/distroless/nodejs24.
+node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
+node.toolchain(node_version = "24.23.0")
