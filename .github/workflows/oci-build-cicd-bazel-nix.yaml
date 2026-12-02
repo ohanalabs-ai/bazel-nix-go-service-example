@@ -37,7 +37,7 @@ concurrency:
 jobs:
   image:
     name: 🧩 bazel-nix
-    uses: ohanalabs-ai/github-platform/.github/workflows/oci-build-cicd.yaml@6206169013f608788e5df7705e2d18fba8a06349 # feat/oci-build-cicd-bazel-nix
+    uses: ohanalabs-ai/github-platform/.github/workflows/oci-build-cicd.yaml@main
     permissions:
       contents: write           # releases on tags
       packages: write           # push to ghcr.io; pr-delete removes the PR preview package
