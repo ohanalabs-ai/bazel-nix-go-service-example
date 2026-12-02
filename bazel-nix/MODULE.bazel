@@ -1,0 +1,57 @@
+module(
+    name = "my_service",
+    version = "0.1.0",
+)
+
+# 1. Core Bazel rules. rules_pkg and rules_oci keep the versions pinned in ohanalabs-ai/github-platform#82;
+#    rules_go is 0.65.0 (the issue's 0.50.1 links binaries whose build info SBOM tools cannot read).
+bazel_dep(name = "rules_go", version = "0.65.0")
+bazel_dep(name = "rules_pkg", version = "1.0.1")
+bazel_dep(name = "rules_oci", version = "2.0.1")
+bazel_dep(name = "platforms", version = "0.0.10")
+
+# 2. Nixpkgs integration rules (tweag/rules_nixpkgs, Apache-2.0). rules_nixpkgs_core is in the Bazel Central
+#    Registry; rules_nixpkgs_go is NOT (its BCR metadata is a 404), so it comes from the same release's archive,
+#    pinned by commit (tag v0.14.2) and SHA-256.
+bazel_dep(name = "rules_nixpkgs_core", version = "0.14.2")
+bazel_dep(name = "rules_nixpkgs_go", version = "0.14.2")
+archive_override(
+    module_name = "rules_nixpkgs_go",
+    integrity = "sha256-Vl1J89jYIgcx6XuawpUVbxVWPQvfSnlTAWOUjwFWg7c=",
+    # rules_go 0.64+ requires go_tool_binary's out_covdata; rules_nixpkgs_go 0.14.2's generated Go SDK BUILD
+    # predates it (master too, 2026-12-01). One added line; drop the patch once upstream sets it.
+    patch_strip = 1,
+    patches = ["//patches:rules_nixpkgs_go-out_covdata.patch"],
+    strip_prefix = "rules_nixpkgs-277db3e6cf2c77a7adbaf4162bb4772c63fbadf6/toolchains/go",
+    urls = ["https://github.com/tweag/rules_nixpkgs/archive/277db3e6cf2c77a7adbaf4162bb4772c63fbadf6.tar.gz"],
+)
+
+# 3. Import the pinned Nixpkgs repository from flake.lock (the issue's intent; the tag is `flake`, its attribute
+#    `lock_file`).
+nix_repo = use_extension("@rules_nixpkgs_core//extensions:repository.bzl", "nix_repo")
+nix_repo.flake(
+    name = "nixpkgs",
+    lock_file = "//:flake.lock",
+)
+use_repo(nix_repo, "nixpkgs")
+
+# 4. Provision the Go toolchain directly from Nix (nix_go.bzl wraps rules_nixpkgs_go's nixpkgs_go_configure).
+nix_go = use_extension("//:nix_go.bzl", "nix_go")
+use_repo(nix_go, "nix_go_sdk", "nix_go_sdk_toolchains")
+
+register_toolchains("@nix_go_sdk_toolchains//:all")
+
+# 5. Pull CA certificates from Nix for the container runtime layer
+nix_pkg = use_extension("@rules_nixpkgs_core//extensions:package.bzl", "nix_pkg")
+nix_pkg.attr(
+    name = "nix_cacert",
+    attr = "cacert",
+    build_file_content = """
+package(default_visibility = ["//visibility:public"])
+filegroup(
+    name = "certs",
+    srcs = ["etc/ssl/certs/ca-bundle.crt"],
+)
+""",
+)
+use_repo(nix_pkg, "nix_cacert")

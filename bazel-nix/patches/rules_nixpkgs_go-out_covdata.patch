@@ -1,0 +1,12 @@
+--- a/go.bzl
++++ b/go.bzl
+@@ -249,6 +249,9 @@
+     # The .exe suffix is required on Windows and harmless on other platforms.
+     # Output attributes are not configurable, so we use it everywhere.
+     out_pack = "pack.exe",
++    # rules_go >= 0.64 builds cmd/covdata next to the builder and requires this output (else
++    # "at index 2 of outputs, got element of type NoneType"); same value as rules_go's sdk_build_defs.bzl.
++    out_covdata = "covdata.exe",
+ )
+ 
+ non_go_reset_target(

@@ -1,0 +1,9 @@
+# Bazel settings for the bazel-nix/ example (Bazel version: .bazelversion, read by bazelisk).
+common --enable_bzlmod
+# The Go toolchain comes from Nix (rules_nixpkgs_go): its toolchain is exec-compatible only with a host that
+# carries @rules_nixpkgs_core//constraints:support_nix, which this platform adds to the host.
+build --host_platform=@rules_nixpkgs_core//platforms:host
+# Hermetic action environment: no PATH/LD_LIBRARY_PATH leaking from the host into actions.
+build --incompatible_strict_action_env
+# MODULE.bazel.lock is committed; CI runs with --lockfile_mode=error so a stale lock fails the build.
+common --lockfile_mode=update
