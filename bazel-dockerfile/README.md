@@ -25,7 +25,7 @@ SOURCE_DATE_EPOCH=0 docker buildx build --platform linux/amd64,linux/arm64 --pro
 mkdir -p .proof/layout && tar -xf .proof/oci.tar -C .proof/layout
 crane push .proof/layout 127.0.0.1:5055/bazel-dockerfile:latest
 docker run --rm -d -p 127.0.0.1:18140:8080 --platform linux/arm64 127.0.0.1:5055/bazel-dockerfile@sha256:a3971dee5d929ad6dd75b2538fb5c213c66db4a48fecf05aebbd71aebc43f37e
-curl http://127.0.0.1:18140/healthz   # ok
+curl --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:18140/healthz   # ok
 ```
 
 Results on 2026-12-02 (Docker 29.5.2 with its containerd image store; two runs gave identical digests):

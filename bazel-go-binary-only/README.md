@@ -25,22 +25,27 @@ Multi-arch is a cross-compile. One host builds both Linux architectures by chang
 
 ## Proof of packaging strategy (i): crane layers the binary onto distroless
 
-This runs locally on macOS arm64 with Docker. It needs a local registry (`docker run -d -p 127.0.0.1:5055:5000 registry:3`) and crane v0.22.1, the version `oci-build-cicd.yaml` pins. `../tools/oci_layer.py` writes a reproducible layer: uid/gid 0, mtime 0 and sorted entries. In CI that step would be TypeScript. Run the commands in `bash`: zsh reads `$REPO:a` as a modifier.
+This runs locally on macOS arm64 with Docker. It needs a local registry (`docker run -d -p 127.0.0.1:5055:5000 registry:3`) and crane v0.22.1, the version `oci-build-cicd.yaml` pins. The layer is written by `oci_layer.py`, the platform's **reference** layer writer: uid/gid 0, mtime 0 and sorted entries. It lives in ohanalabs-ai/github-platform at `products/devsecops-docker/proof/`, and the commands fetch it at a pinned commit and check its sha256. In CI the platform does this step itself, in TypeScript that must reproduce that file's golden vectors byte for byte, so this repo carries no packaging code. Run the commands in `bash`: zsh reads `$REPO:a` as a modifier.
 
 ```bash
+# The layer writer is the platform's, not this repo's: fetch the reference copy at a pinned commit and check it
+GP_SHA=8d8b8e6199c33cd6ba98c9375a5f8b5503b931bd
+LAYER="${TMPDIR:-/tmp}/oci_layer.py"
+curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/$GP_SHA/products/devsecops-docker/proof/oci_layer.py" -o "$LAYER"
+echo "86241b552664946e5c2891246dfd48792edb4927adbd9ab1beb17db0381bba97  $LAYER" | shasum -a 256 -c -
 BASE=gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5
 REPO=127.0.0.1:5055/bazel-go-binary-only
 mkdir -p .proof
 for a in amd64 arm64; do
   bazel build //:server --platforms=//:linux_$a
   cp -f "$(bazel cquery //:server --platforms=//:linux_$a --output=files)" .proof/bin-$a
-  python3 -I ../tools/oci_layer.py .proof/layer-$a.tar /usr/local/bin/server=.proof/bin-$a:0755
+  python3 -I "$LAYER" .proof/layer-$a.tar /usr/local/bin/server=.proof/bin-$a:0755
   crane append --platform linux/$a -b "$BASE" -f .proof/layer-$a.tar -t "$REPO:$a"
   crane mutate "$REPO:$a" --entrypoint /usr/local/bin/server --user 65532:65532 --exposed-ports 8080/tcp -t "$REPO:$a"
 done
 crane index append -m "$REPO:amd64" -m "$REPO:arm64" -t "$REPO:latest"
 docker run --rm -d -p 127.0.0.1:18080:8080 --platform linux/amd64 "$REPO@$(crane digest $REPO:latest)"
-curl http://127.0.0.1:18080/healthz   # ok
+curl --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:18080/healthz   # ok
 ```
 
 Results on 2026-12-02 (two runs gave identical digests):

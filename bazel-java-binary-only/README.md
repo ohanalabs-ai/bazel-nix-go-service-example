@@ -30,19 +30,24 @@ The jar does not depend on the architecture, so it is built once. The platform a
 The setup is the same as in [`../bazel-go-binary-only/`](../bazel-go-binary-only/README.md): a local registry on `127.0.0.1:5055`, crane v0.22.1, and bash. The distroless Java image's entrypoint is `["/usr/bin/java", "-jar"]`, so only the jar path goes into `cmd`.
 
 ```bash
+# The layer writer is the platform's, not this repo's: fetch the reference copy at a pinned commit and check it
+GP_SHA=8d8b8e6199c33cd6ba98c9375a5f8b5503b931bd
+LAYER="${TMPDIR:-/tmp}/oci_layer.py"
+curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/$GP_SHA/products/devsecops-docker/proof/oci_layer.py" -o "$LAYER"
+echo "86241b552664946e5c2891246dfd48792edb4927adbd9ab1beb17db0381bba97  $LAYER" | shasum -a 256 -c -
 BASE=gcr.io/distroless/java21-debian13:nonroot@sha256:128bd878463537eef7771b50fecf68faace9089f654a2d233f1c4f344e6817d9
 REPO=127.0.0.1:5055/bazel-java-binary-only
 mkdir -p .proof
 bazel build //:server_deploy.jar
 cp -f "$(bazel cquery //:server_deploy.jar --output=files)" .proof/server_deploy.jar
-python3 -I ../tools/oci_layer.py .proof/layer.tar /app/server_deploy.jar=.proof/server_deploy.jar:0644
+python3 -I "$LAYER" .proof/layer.tar /app/server_deploy.jar=.proof/server_deploy.jar:0644
 for a in amd64 arm64; do
   crane append --platform linux/$a -b "$BASE" -f .proof/layer.tar -t "$REPO:$a"
   crane mutate "$REPO:$a" --cmd /app/server_deploy.jar --user 65532:65532 --exposed-ports 8080/tcp -t "$REPO:$a"
 done
 crane index append -m "$REPO:amd64" -m "$REPO:arm64" -t "$REPO:latest"
 docker run --rm -d -p 127.0.0.1:18100:8080 --platform linux/arm64 "$REPO@$(crane digest $REPO:latest)"
-curl http://127.0.0.1:18100/healthz   # ok
+curl --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:18100/healthz   # ok
 ```
 
 Results on 2026-12-02 (two runs gave identical digests):

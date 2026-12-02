@@ -29,4 +29,11 @@ Real Bazel repos do not all end in a rules_oci image target. Each directory belo
 | [`bazel-dockerfile/`](bazel-dockerfile/) | E: Bazel output, then a Dockerfile | 9.3.3 | `dist/linux_${TARGETARCH}/` staging and a reproducible `buildx` OCI layout |
 | [`bazel-workspace-legacy/`](bazel-workspace-legacy/) | G: WORKSPACE only | 7.7.3 | Pre-Bzlmod build, and the fact that it cannot run on Bazel 9 |
 
-[`tools/oci_layer.py`](tools/oci_layer.py) is a local proof helper (Python standard library only). It writes the reproducible layer tar that the platform's TypeScript would write in CI.
+**The packaging step is the platform's, not the repo's.** For shape D (binaries only), CI's `oci-build-cicd.yaml` builds the binary, writes the image layer and appends it to a pinned distroless base, so a real repo adds nothing beyond its `BUILD` files. The local proofs in the `*-binary-only` READMEs use the platform's reference layer writer. They fetch it from ohanalabs-ai/github-platform at a pinned commit and verify it:
+
+```bash
+curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/8d8b8e6199c33cd6ba98c9375a5f8b5503b931bd/products/devsecops-docker/proof/oci_layer.py" -o "${TMPDIR:-/tmp}/oci_layer.py"
+echo "86241b552664946e5c2891246dfd48792edb4927adbd9ab1beb17db0381bba97  ${TMPDIR:-/tmp}/oci_layer.py" | shasum -a 256 -c -
+```
+
+That file is the reference implementation, with golden vectors in `proof/vectors.json` next to it. The platform's TypeScript layer writer must reproduce those vectors byte for byte, and the Python file never runs in CI.

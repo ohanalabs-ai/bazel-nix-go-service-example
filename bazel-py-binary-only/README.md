@@ -25,7 +25,7 @@ ls bazel-bin/server.runfiles
 Facts the platform depends on, observed here:
 - Building with `--platforms=//:linux_arm64` on a macOS host puts the **Linux** interpreter in the runfiles: `…python_3_13_aarch64-unknown-linux-gnu/bin/python3` is an ELF aarch64 binary. Multi-arch is a per-platform build, and no Linux runner is needed.
 - `cquery --output=files` lists two files. The launcher is the one that is not `.py`, and the runfiles tree is the directory next to it.
-- The runfiles mix two kinds of symlink. Bazel's links into the execroot and the source tree are absolute, so the platform must dereference them. rules_python's venv link `_main/_server.venv/bin/python3 -> ../../../<interpreter>/bin/python3` is relative and must stay a link. `../tools/oci_layer.py` keeps a relative link that stays inside the tree and dereferences every other link.
+- The runfiles mix two kinds of symlink. Bazel's links into the execroot and the source tree are absolute, so the platform must dereference them. rules_python's venv link `_main/_server.venv/bin/python3 -> ../../../<interpreter>/bin/python3` is relative and must stay a link. The platform's layer writer (`oci_layer.py`, fetched in the commands below) keeps a relative link that stays inside the tree and dereferences every other link.
 - Size: the runfiles take 317 MB on arm64 and 345 MB on amd64, and the layer tars are 258 MB and 281 MB. The hermetic interpreter accounts for almost all of it: it ships unstripped, with headers and Tcl/Tk. See the trade-offs in the design doc.
 - The output path is the same for both platforms, so the platform copies or packs the files after each per-platform build.
 
@@ -34,6 +34,11 @@ Facts the platform depends on, observed here:
 The base is **`distroless/cc`, not `distroless/python3`**. The image runs the hermetic interpreter from its own runfiles, and that interpreter needs only glibc. It does not use the base's Python. That avoids a second Python, and it avoids `distroless/python3-debian13`'s `libreadline8t64` (GPL-3). Distroless has no `/usr/bin/env`, so the entrypoint calls the venv interpreter by path. That path, `/app/server.runfiles/_main/_server.venv/bin/python3`, is the same on every architecture.
 
 ```bash
+# The layer writer is the platform's, not this repo's: fetch the reference copy at a pinned commit and check it
+GP_SHA=8d8b8e6199c33cd6ba98c9375a5f8b5503b931bd
+LAYER="${TMPDIR:-/tmp}/oci_layer.py"
+curl -fsSL "https://raw.githubusercontent.com/ohanalabs-ai/github-platform/$GP_SHA/products/devsecops-docker/proof/oci_layer.py" -o "$LAYER"
+echo "86241b552664946e5c2891246dfd48792edb4927adbd9ab1beb17db0381bba97  $LAYER" | shasum -a 256 -c -
 BASE=gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2
 REPO=127.0.0.1:5055/bazel-py-binary-only
 mkdir -p .proof
@@ -41,14 +46,14 @@ for a in amd64 arm64; do
   bazel build //:server --platforms=//:linux_$a
   launcher=$(bazel cquery //:server --platforms=//:linux_$a --output=files | grep -v '\.py$' | head -1)
   bin=$(bazel info bazel-bin --platforms=//:linux_$a)
-  python3 -I ../tools/oci_layer.py .proof/layer-$a.tar "/app/server=$launcher:0755" "/app/server.runfiles=$bin/server.runfiles"
+  python3 -I "$LAYER" .proof/layer-$a.tar "/app/server=$launcher:0755" "/app/server.runfiles=$bin/server.runfiles"
   crane append --platform linux/$a -b "$BASE" -f .proof/layer-$a.tar -t "$REPO:$a"
   crane mutate "$REPO:$a" --entrypoint /app/server.runfiles/_main/_server.venv/bin/python3,/app/server \
     --user 65532:65532 --exposed-ports 8080/tcp -t "$REPO:$a"
 done
 crane index append -m "$REPO:amd64" -m "$REPO:arm64" -t "$REPO:latest"
 docker run --rm -d -p 127.0.0.1:18110:8080 --platform linux/amd64 "$REPO@$(crane digest $REPO:latest)"
-curl http://127.0.0.1:18110/healthz   # ok
+curl --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:18110/healthz   # ok
 ```
 
 Results on 2026-12-02 (two runs gave identical digests):

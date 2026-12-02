@@ -38,7 +38,7 @@ for s in api worker; do
   crane push "$layout" "127.0.0.1:5055/bazel-multi-image/${s}:latest"
 done
 docker run --rm -d -p 127.0.0.1:18120:8080 --platform linux/amd64 127.0.0.1:5055/bazel-multi-image/api@sha256:0f7df7fd73a71d316900f31a8405d8d1c6664d8424daa073277fc87c49ac1bbe
-curl http://127.0.0.1:18120/healthz   # ok api
+curl --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:18120/healthz   # ok api
 ```
 
 Results on 2026-12-02:
