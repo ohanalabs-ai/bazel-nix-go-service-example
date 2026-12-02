@@ -54,7 +54,7 @@
             User = "65532:65532";
             ExposedPorts = { "8080/tcp" = { }; };
             Labels = {
-              "org.opencontainers.image.source" = "https://github.com/planeodev/bazel-nix-go-service-example";
+              "org.opencontainers.image.source" = "https://github.com/ohanalabs-ai/bazel-nix-go-service-example";
               "org.opencontainers.image.title" = "bazel-nix-go-service-example/nix";
               "org.opencontainers.image.description" = "Go /healthz service, built by Nix (buildGoModule + dockerTools)";
             };
