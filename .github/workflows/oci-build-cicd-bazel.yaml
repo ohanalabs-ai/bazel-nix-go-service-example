@@ -40,7 +40,7 @@ concurrency:
 jobs:
   image:
     name: 📦 bazel
-    uses: ohanalabs-ai/github-platform/.github/workflows/oci-build-cicd.yaml@92fa97cb1b3814a4ece364a4b0185f1d0192fdd0 # main (merge of PR 83)
+    uses: ohanalabs-ai/github-platform/.github/workflows/oci-build-cicd.yaml@93bd40d50c51cd9159050ac113711d7dcd0671b6 # feat/oci-sbom-signer-workflow (SBOM gate PR)
     permissions:
       contents: write           # releases on tags
       packages: write           # push to ghcr.io; pr-delete removes the PR preview package
