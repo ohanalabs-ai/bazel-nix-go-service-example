@@ -14,7 +14,7 @@ def go_service_image(name, srcs, title):
         entrypoint = ["/usr/local/bin/" + name],
         exposed_ports = ["8080/tcp"],
         labels = {
-            "org.opencontainers.image.source": "https://github.com/planeodev/bazel-nix-go-service-example",
+            "org.opencontainers.image.source": "https://github.com/ohanalabs-ai/bazel-nix-go-service-example",
             "org.opencontainers.image.title": title,
         },
         tars = [":layer"],

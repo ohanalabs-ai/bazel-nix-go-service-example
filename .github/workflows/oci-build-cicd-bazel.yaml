@@ -1,9 +1,9 @@
 # Ohanalabs GitHub-Platform CI (devsecops-docker, oci-build-cicd.yaml with builder: bazel).
 # Builds bazel/ (the Bazel module root) target //:image, an oci_image_index of linux/amd64 + linux/arm64
 # produced by rules_oci, and publishes:
-#   PR      → ghcr.io/planeodev/bazel-nix-go-service-example/bazel/pr/<N>:<sha>, :<sha7>, :head-<head-sha>
-#   main    → ghcr.io/planeodev/bazel-nix-go-service-example/bazel:main-<sha7> and :<sha>
-#   tag v*  → ghcr.io/planeodev/bazel-nix-go-service-example/bazel:<tag> (+ :latest on semver)
+#   PR      → ghcr.io/ohanalabs-ai/bazel-nix-go-service-example/bazel/pr/<N>:<sha>, :<sha7>, :head-<head-sha>
+#   main    → ghcr.io/ohanalabs-ai/bazel-nix-go-service-example/bazel:main-<sha7> and :<sha>
+#   tag v*  → ghcr.io/ohanalabs-ai/bazel-nix-go-service-example/bazel:<tag> (+ :latest on semver)
 # every one digest-pinned in the reusable's outputs (image_ref = <base>@sha256:…).
 # One file per build directory (bazel/ now; nix/ and bazel-nix/ get their own callers in later phases of
 # https://github.com/ohanalabs-ai/github-platform/issues/82), like planeodev/docker-voting-app-example's

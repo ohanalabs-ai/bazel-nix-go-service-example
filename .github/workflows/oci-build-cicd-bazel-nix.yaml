@@ -2,9 +2,9 @@
 # Builds bazel-nix/ (Bazel module root + the flake.lock rules_nixpkgs reads) target //:image — a host-platform rules_oci
 # oci_image whose Go toolchain and CA bundle come from Nix — NATIVELY on one runner per platform (ubuntu-24.04,
 # ubuntu-24.04-arm; Nix toolchains build for the host only), and publishes the index:
-#   PR      → ghcr.io/planeodev/bazel-nix-go-service-example/bazel-nix/pr/<N>:<sha>, :<sha7>, :head-<head-sha>
-#   main    → ghcr.io/planeodev/bazel-nix-go-service-example/bazel-nix:main-<sha7> and :<sha>
-#   tag v*  → ghcr.io/planeodev/bazel-nix-go-service-example/bazel-nix:<tag> (+ :latest on semver)
+#   PR      → ghcr.io/ohanalabs-ai/bazel-nix-go-service-example/bazel-nix/pr/<N>:<sha>, :<sha7>, :head-<head-sha>
+#   main    → ghcr.io/ohanalabs-ai/bazel-nix-go-service-example/bazel-nix:main-<sha7> and :<sha>
+#   tag v*  → ghcr.io/ohanalabs-ai/bazel-nix-go-service-example/bazel-nix:<tag> (+ :latest on semver)
 # The original example of https://github.com/ohanalabs-ai/github-platform/issues/82; sibling of the bazel and nix callers.
 #
 # The reusable is pinned by full SHA to the head of the github-platform builder-bazel-nix PR while it is open (the

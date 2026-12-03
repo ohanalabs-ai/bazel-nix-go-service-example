@@ -1,9 +1,9 @@
 # Ohanalabs GitHub-Platform CI (devsecops-docker, oci-build-cicd.yaml with builder: nix).
 # Builds nix/ (the flake: flake.nix + the committed flake.lock) attribute .#image — a dockerTools.buildLayeredImage
 # archive — NATIVELY on one runner per platform (ubuntu-24.04, ubuntu-24.04-arm), and publishes the index:
-#   PR      → ghcr.io/planeodev/bazel-nix-go-service-example/nix/pr/<N>:<sha>, :<sha7>, :head-<head-sha>
-#   main    → ghcr.io/planeodev/bazel-nix-go-service-example/nix:main-<sha7> and :<sha>
-#   tag v*  → ghcr.io/planeodev/bazel-nix-go-service-example/nix:<tag> (+ :latest on semver)
+#   PR      → ghcr.io/ohanalabs-ai/bazel-nix-go-service-example/nix/pr/<N>:<sha>, :<sha7>, :head-<head-sha>
+#   main    → ghcr.io/ohanalabs-ai/bazel-nix-go-service-example/nix:main-<sha7> and :<sha>
+#   tag v*  → ghcr.io/ohanalabs-ai/bazel-nix-go-service-example/nix:<tag> (+ :latest on semver)
 # Phase 1 of https://github.com/ohanalabs-ai/github-platform/issues/82; sibling of oci-build-cicd-bazel.yaml.
 #
 # The reusable is pinned by full SHA to the head of the github-platform builder-nix PR while it is open;

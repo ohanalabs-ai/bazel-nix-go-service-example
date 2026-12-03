@@ -18,7 +18,7 @@ This is the issue's full example:
 
 **Why there is no platform transition here**, unlike `bazel/`: Nix toolchains build for the host only.
 - CI (`.github/workflows/oci-build-cicd-bazel-nix.yaml`, `builder: bazel-nix`) builds `//:image` natively on `ubuntu-24.04` (amd64) and `ubuntu-24.04-arm` (arm64).
-- It pushes both images by digest, then writes one OCI index, as `ghcr.io/planeodev/bazel-nix-go-service-example/bazel-nix`.
+- It pushes both images by digest, then writes one OCI index, as `ghcr.io/ohanalabs-ai/bazel-nix-go-service-example/bazel-nix`.
 
 Build it locally on a Linux host. It needs Nix installed and python3 (rules_pkg 1.0.1 runs `build_tar` with the host Python).
 

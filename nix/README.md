@@ -27,4 +27,4 @@ curl http://localhost:8080/healthz         # ok
 
 CI (`.github/workflows/oci-build-cicd-nix.yaml`) calls `oci-build-cicd.yaml` with `builder: nix`.
 - It builds `.#image` natively on `ubuntu-24.04` (linux/amd64) and `ubuntu-24.04-arm` (linux/arm64).
-- It pushes both images by digest, then the OCI index, as `ghcr.io/planeodev/bazel-nix-go-service-example/nix`.
+- It pushes both images by digest, then the OCI index, as `ghcr.io/ohanalabs-ai/bazel-nix-go-service-example/nix`.

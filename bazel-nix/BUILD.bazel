@@ -57,7 +57,7 @@ oci_image(
     entrypoint = ["/usr/local/bin/server"],
     exposed_ports = ["8080/tcp"],
     labels = {
-        "org.opencontainers.image.source": "https://github.com/planeodev/bazel-nix-go-service-example",
+        "org.opencontainers.image.source": "https://github.com/ohanalabs-ai/bazel-nix-go-service-example",
         "org.opencontainers.image.title": "bazel-nix-go-service-example/bazel-nix",
         "org.opencontainers.image.description": "Go /healthz service, built by Bazel with Nix toolchains (rules_nixpkgs)",
     },
